@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -c \":*)",
+      "Bash(mkdir -p /tmp/ris_prd)",
+      "Read(//tmp/**)",
+      "Bash(npm init:*)",
+      "Bash(npm install:*)",
+      "Read(//private/tmp/ris_prd/**)",
+      "Bash(node create_prd.js)"
+    ]
+  }
+}
