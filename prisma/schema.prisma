@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Auth (NextAuth v5) ─────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts         Account[]
+  sessions         Session[]
+  books            UserBook[]
+  highlights       Highlight[]
+  tendencyAnalyses TendencyAnalysis[]
+  monthlyReports   MonthlyReport[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ─── Book ───────────────────────────────────────────────────────────────────
+
+model Book {
+  id          String    @id @default(cuid())
+  title       String
+  author      String
+  publisher   String?
+  publishedAt DateTime?
+  isbn        String?   @unique
+  coverUrl    String?
+  category    String?
+  isManual    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  userBooks UserBook[]
+  aiSummary AiSummary?
+
+  @@map("books")
+}
+
+// ─── User ↔ Book (독서 기록) ─────────────────────────────────────────────────
+
+model UserBook {
+  id         String     @id @default(cuid())
+  userId     String
+  bookId     String
+  status     ReadStatus @default(WANT_TO_READ)
+  rating     Float?
+  review     String?    @db.VarChar(300)
+  startedAt  DateTime?
+  finishedAt DateTime?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book       Book        @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  highlights Highlight[]
+
+  @@unique([userId, bookId])
+  @@map("user_books")
+}
+
+enum ReadStatus {
+  WANT_TO_READ
+  READING
+  FINISHED
+  STOPPED
+  RE_READ
+}
+
+// ─── AI Summary ──────────────────────────────────────────────────────────────
+
+model AiSummary {
+  id        String   @id @default(cuid())
+  bookId    String   @unique
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@map("ai_summaries")
+}
+
+// ─── Highlight (인상 깊은 문장) ───────────────────────────────────────────────
+
+model Highlight {
+  id         String   @id @default(cuid())
+  userId     String
+  userBookId String
+  sentence   String   @db.Text
+  memo       String?  @db.VarChar(200)
+  page       Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userBook UserBook @relation(fields: [userBookId], references: [id], onDelete: Cascade)
+
+  @@map("highlights")
+}
+
+// ─── AI Tendency Analysis ─────────────────────────────────────────────────────
+
+model TendencyAnalysis {
+  id             String   @id @default(cuid())
+  userId         String
+  preferredGenres Json
+  ratingPatterns  Json
+  topKeywords     Json
+  readingStyle    String   @db.Text
+  profileSummary  String   @db.Text
+  analyzedAt     DateTime @default(now())
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("tendency_analyses")
+}
+
+// ─── Monthly Report ───────────────────────────────────────────────────────────
+
+model MonthlyReport {
+  id            String   @id @default(cuid())
+  userId        String
+  year          Int
+  month         Int
+  finishedCount Int      @default(0)
+  averageRating Float?
+  topBook       Json?
+  topGenres     Json
+  aiComment     String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year, month])
+  @@map("monthly_reports")
+}
